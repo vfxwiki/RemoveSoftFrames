@@ -1,0 +1,154 @@
+set cut_paste_input [stack 0]
+version 16.0 v2
+push $cut_paste_input
+Group {
+ name RemoveSoftFrames
+ selected true
+ xpos 3191
+ ypos -809
+ addUserKnob {20 FindBlurFrames l "Find Blur Frames"}
+ addUserKnob {41 method t "<b>Laplacian:</b> is good when comparring images that are similar in composition. The problem might be if the camera moved to a flat blue sky or smooth wall. i.e. a laplacian cannot distingish the difference between flat areas of the image and out of focus areas.\n<b>FFT (Fast Fourier Transform):</b> is slow but better at distinguishing between flat areas and soft areas." T Switch1.method}
+ addUserKnob {26 CurveTool l "" t "Input frame range used: (connect this node to the viewer to evaluate frame range to use. Use frameRange node if you need to have a custom input range)" +STARTLINE T "Curve Tool Analysis:"}
+ addUserKnob {41 Analysis l "Curve Tool Analysis" -STARTLINE T CurveTool1.Analysis}
+ addUserKnob {41 everyNframe l "everyNframe / chunk" t "The sequencial group of frames to be compared against." T CurveTool1.everyNframe}
+ addUserKnob {41 occurrence t "How many sharp frames will be kept in each chunk" -STARTLINE T CurveTool1.occurrence}
+ addUserKnob {41 AnalyzeIntensity l "Remove Soft Frames" t "Click to select the frames to keep. \nThe output frame range will be shorter.\nTo view new frame range: - select node in viewer and select 'Frame Slider Range' to input" T CurveTool1.AnalyzeIntensity}
+ addUserKnob {20 info}
+ addUserKnob {26 source l source: T "<a href=\"https://github.com/openNuke/RemoveSoftFrames//\">GitHub</a>"}
+ addUserKnob {26 ver l ver: T "0.1 27-July-25 rmk"}
+ addUserKnob {26 notes l notes: T ""}
+}
+ Input {
+  inputs 0
+  name Input1
+  xpos -41
+  ypos -208
+ }
+ Dot {
+  name Dot1
+  xpos -7
+  ypos -168
+ }
+set N2ee58000 [stack 0]
+ Dot {
+  name Dot2
+  xpos 191
+  ypos -168
+ }
+ TimeWarp {
+  lookup {{CurveTool1.frameResult i}}
+  time ""
+  name TimeWarp1
+  xpos 157
+  ypos 147
+ }
+ FrameRange {
+  first_frame {{parent.CurveTool1.knob.first_frame}}
+  last_frame {{parent.CurveTool1.knob.last_frame}}
+  time ""
+  name FrameRange1
+  xpos 157
+  ypos 192
+ }
+ Output {
+  name Output1
+  xpos 157
+  ypos 252
+ }
+push $N2ee58000
+ Saturation {
+  saturation 0
+  name Saturation1
+  xpos -41
+  ypos -126
+ }
+ Colorspace {
+  colorspace_out PLogLin
+  name Colorspace1
+  xpos -41
+  ypos -93
+  disable true
+ }
+ Shuffle2 {
+  fromInput1 {
+   {0}
+   B
+  }
+  fromInput2 {
+   {0}
+   B
+  }
+  mappings "4 rgba.red 0 0 rgba.red 0 0 black -1 -1 rgba.green 0 1 black -1 -1 rgba.blue 0 2 black -1 -1 rgba.alpha 0 3"
+  name Shuffle2
+  xpos -41
+  ypos -51
+ }
+set N2ef69800 [stack 0]
+ FFT {
+  channels {rgba.red -rgba.green -rgba.blue -rgba.alpha}
+  name FFT1
+  xpos -220
+  ypos 17
+ }
+ Multiply {
+  channels {rgba.red rgba.green -rgba.blue}
+  value -1
+  name Multiply2
+  xpos -220
+  ypos 73
+  disable true
+ }
+push $N2ef69800
+ Laplacian {
+  channels {rgba.red -rgba.green -rgba.blue none}
+  size 1
+  name Laplacian1
+  xpos -41
+  ypos -22
+ }
+ Clamp {
+  maximum_enable false
+  MinClampTo_enable true
+  name Clamp1
+  xpos -41
+  ypos 2
+ }
+ Reformat {
+  type "to box"
+  box_width 1
+  box_height 1
+  box_fixed true
+  resize fill
+  name Reformat1
+  xpos -41
+  ypos 98
+ }
+ Switch {
+  inputs 2
+  which {{method}}
+  name Switch1
+  xpos -123
+  ypos 140
+  addUserKnob {20 User}
+  addUserKnob {4 method M {"laplacian (fast)" "FFT (slow)"}}
+ }
+ CurveTool {
+  intensitydata {{curve i x1 -124.5 -118 -115 -118 -127 -123.25 -121.25 -121.5 -120.5 -111.25 -118.75 -118.25 -113.5 -107.75 -116.25 -109 -114.75 -107.5 -106.25 -115.5 -108.25 -113 -117 -118.75} {curve i x1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0} {curve i x1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0} {curve i x1 3.774140623e-06}}
+  name CurveTool1
+  xpos -68
+  ypos 196
+  addUserKnob {20 User}
+  addUserKnob {22 Analysis l "Curve Tool Analysis" T "node=nuke.thisNode()\nprint(node.name())\nnuke.animation(node\['intensitydata'].name(), \"clear\") \nnode\['go'].execute()" +STARTLINE}
+  addUserKnob {7 frameResult}
+  frameResult {{curve i x1 3 10 18 19}}
+  addUserKnob {22 AnalyzeIntensity l "Analyze Intensity" T "import nuke\n\nnode = nuke.thisNode()\n\ntry:\n    every_n = int(node\['everyNframe'].value())\n    occurrence = int(node\['occurrence'].value())\n\n    if 'intensitydata' not in node.knobs():\n        nuke.message(\"No knob named 'intensitydata' found.\")\n    else:\n        curve_knob = node\['intensitydata']\n        curve = curve_knob.animation(0)  # red channel\n\n        if curve is None:\n            nuke.message(\"'intensitydata.r' is not animated.\")\n        else:\n            keys = curve.keys()\n            frame_values = \{int(k.x): k.y for k in keys\}\n            all_frames = sorted(frame_values.keys())\n\n            result_frames = \[]\n\n            # Process in chunks to get 'occurrence' highest per chunk\n            for i in range(0, len(all_frames), every_n):\n                chunk_frames = all_frames\[i:i + every_n]\n                chunk_data = \[(f, frame_values\[f]) for f in chunk_frames]\n\n                highest = sorted(chunk_data, key=lambda x: x\[1], reverse=True)\[:occurrence]\n                result_frames.extend(\[f for f, _ in highest])\n\n            result_frames = sorted(set(result_frames))\n\n            # Set animation on frameResult\n            frame_result_knob = node\['frameResult']\n            nuke.animation(frame_result_knob.name(), \"clear\")\n            anim = frame_result_knob.animation(0)\n\n            if anim:\n                keys_to_remove = list(anim.keys())\n                if keys_to_remove:\n                    anim.removeKey(keys_to_remove)\n\n            for i, f in enumerate(result_frames):\n                frame_result_knob.setValueAt(float(f), i + 1)  # Output timeline is 1-based\n\n            # ✅ Set clamped output frame range (based on sequential output)\n            output_first = 1\n            output_last = len(result_frames)\n\n            if 'first_frame' in node.knobs():\n                node\['first_frame'].setValue(output_first)\n\n            if 'last_frame' in node.knobs():\n                node\['last_frame'].setValue(output_last)\n\n            print(\"✅ frameResult set with \{\} frames. Output range: \{\} to \{\}\".format(\n                output_last, output_first, output_last))\n\nexcept Exception as e:\n    nuke.message(\"❌ Error:\\n\" + str(e))\n" +STARTLINE}
+  addUserKnob {3 everyNframe l "everyNframe / chunk"}
+  everyNframe 24
+  addUserKnob {3 occurrence}
+  occurrence 3
+  addUserKnob {7 first_frame}
+  first_frame 1
+  addUserKnob {7 last_frame -STARTLINE}
+  last_frame 4
+ }
+end_group
